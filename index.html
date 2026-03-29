@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>GigaPub Task Bot</title>
+    <style>
+        /* --- CSS Variables & Reset --- */
+        :root {
+            --primary-color: #0088cc; /* Telegram Blue */
+            --primary-dark: #006699;
+            --secondary-color: #f4f6f8;
+            --text-color: #222;
+            --text-light: #666;
+            --success-color: #25D366; /* WhatsApp Green */
+            --gold-color: #FFD700;
+            --card-bg: #ffffff;
+            --border-radius: 16px;
+            --box-shadow: 0 4px 15px rgba(0, 0, 0, 0.08);
+            --font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+        body {
+            font-family: var(--font-family);
+            background-color: var(--secondary-color);
+            color: var(--text-color);
+            display: flex;
+            justify-content: center;
+            min-height: 100vh;
+        }
+
+        /* --- App Layout --- */
+        .app-container {
+            width: 100%;
+            max-width: 450px;
+            background: var(--card-bg);
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            box-shadow: 0 0 30px rgba(0,0,0,0.1);
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        /* --- Header --- */
+        header {
+            background: var(--primary-color);
+            color: white;
+            padding: 15px 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            z-index: 10;
+        }
+
+        .header-left { display: flex; align-items: center; gap: 10px; }
+        .header-left h1 { font-size: 1.1rem; font-weight: 600; }
+        .balance-pill {
+            background: rgba(255,255,255,0.2);
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 0.9rem;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        /* --- Main Content Area --- */
+        main {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+            padding-bottom: 90px;
+            position: relative;
+        }
+
+        /* --- Sections --- */
+        .section { display: none; animation: fadeIn 0.3s ease; }
+        .section.active { display: block; }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* --- Task Card --- */
+        .task-card {
+            background: #fff;
+            border: 1px solid #eee;
+            border-radius: var(--border-radius);
+            padding: 20px;
+            margin-bottom: 15px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.03);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: transform 0.2s;
+        }
+        .task-card:active { transform: scale(0.98); }
+
+        .task-info h3 { font-size: 1rem; margin-bottom: 5px; }
+        .task-info p { font-size: 0.85rem; color: var(--text-light); }
+        .task-reward { color: var(--success-color); font-weight: bold; font-size: 0.9rem; }
+
+        /* --- The Big Earning Button --- */
+        .earn-btn {
+            width: 100%;
+            padding: 18px;
+            background: linear-gradient(135deg, #FFD700, #FFA500);
+            color: #fff;
+            border: none;
+            border-radius: 50px;
+            font-size: 1.2rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            box-shadow: 0 4px 15px rgba(255, 165, 0, 0.4);
+            cursor: pointer;
+            position: relative;
+            overflow: hidden;
+            transition: all 0.2s;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 10px;
+            margin-top: 20px;
+        }
+        
+        .earn-btn:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(255, 165, 0, 0.5); }
+        .earn-btn:active { transform: translateY(1px); }
+        .earn-btn::after {
+            content: '';
+            position: absolute;
+            top: 0; left: -100%;
+            width: 100%; height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.4), transparent);
+            transition: 0.5s;
+        }
+        .earn-btn:active::after { left: 100%; transition: 0s; }
+
+        /* --- Withdraw Section --- */
+        .method-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        .method-box {
+            border: 2px solid #eee;
+            border-radius: 10px;
+            padding: 10px;
+            text-align: center;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        .method-box.selected { border-color: var(--primary-color); background-color: rgba(0, 136, 204, 0.05); }
+        .method-logo { font-weight: 900; font-size: 1.1rem; }
+        .bkash { color: #E2136E; }
+        .nagad { color: #F7931E; }
+        .rocket { color: #8C3494; }
+
+        .input-group { margin-bottom: 15px; }
+        .input-group label { display: block; margin-bottom: 5px; font-size: 0.9rem; font-weight: 600; }
+        .input-field {
+            width: 100%; padding: 12px;
+            border: 1px solid #ddd; border-radius: 10px;
+            font-size: 1rem;
+            outline: none;
+        }
+        .input-field:focus { border-color: var(--primary-color); }
+
+        .action-btn {
+            width: 100%; padding: 14px;
+            background: var(--primary-color); color: white;
+            border: none; border-radius: 10px;
+            font-size: 1rem; font-weight: 600;
+            cursor: pointer;
+        }
+
+        /* --- Progress Bar --- */
+        .progress-wrapper { margin-bottom: 20px; background: #fff; padding: 15px; border-radius: var(--border-radius); border: 1px solid #eee; }
+        .progress-header { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 0.9rem; font-weight: 600; }
+        .progress-track { height: 8px; background: #eee; border-radius: 4px; overflow: hidden; }
+        .progress-fill { height: 100%; background: var(--success-color); width: 0%; transition: width 0.5s ease; }
+
+        /* --- Bottom Nav --- */
+        .bottom-nav {
+            position: absolute; bottom: 0; left: 0; width: 100%;
+            height: 65px; background: #fff;
+            display: flex; justify-content: space-around; align-items: center;
+            border-top: 1px solid #eee;
+            z-index: 20;
+        }
+        .nav-item {
+            display: flex; flex-direction: column; align-items: center;
+            font-size: 0.75rem; color: #999;
+            background: none; border: none; cursor: pointer;
+            padding: 5px 10px; width: 33%;
+        }
+        .nav-item.active { color: var(--primary-color); }
+        .nav-item svg { width: 24px; height: 24px; margin-bottom: 4px; fill: currentColor; }
+
+        /* --- Toast & Floating Text --- */
+        .toast-container { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); z-index: 100; width: 90%; max-width: 400px; }
+        .toast { background: rgba(0,0,0,0.85); color: #fff; padding: 12px 20px; border-radius: 30px; margin-bottom: 10px; text-align: center; animation: slideIn 0.3s; font-size: 0.9rem; display: flex; justify-content: center; align-items: center; gap: 8px; box-shadow: 0 5px 15px rgba(0,0,0,0.2); }
+        @keyframes slideIn { from { transform: translateY(-20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+        .floating-text {
+            position: absolute; color: var(--success-color); font-weight: bold; font-size: 1.2rem;
+            pointer-events: none; animation: floatUp 1s ease-out forwards; z-index: 50;
+        }
+        @keyframes floatUp { 0% { transform: translateY(0); opacity: 1; } 100% { transform: translateY(-50px); opacity: 0; } }
+
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    <!-- Header -->
+    <header>
+        <div class="header-left">
+            <svg viewBox="0 0 24 24" width="24" height="24" fill="white"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"/></svg>
+            <h1>GigaPub Bot</h1>
+        </div>
+        <div class="balance-pill">
+            <span>৳</span>
+            <span id="header-balance">0.00</span>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main>
+        <!-- Home Tab -->
+        <div id="tab-home" class="section active">
+            <div class="progress-wrapper">
+                <div class="progress-header">
+                    <span>Today's Progress</span>
+                    <span id="task-counter">0/40 Tasks</span>
+                </div>
+                <div class="progress-track">
+                    <div class="progress-fill" id="progress-bar"></div>
+                </div>
+            </div>
+
+            <div style="text-align: center; margin-bottom: 20px;">
+                <button class="earn-btn" id="task-btn" onclick="performTask()">
+                    <svg viewBox="0 0 24 24" width="24" height="24" fill="white"><path d="M11.8 10.9c-2.27-.59-3-1.2-3-2.15 0-1.09 1.01-1.85 2.7-1.85 1.78 0 2.44.85 2.5 2.1h2.21c-.07-1.72-1.12-3.3-3.21-3.81V3h-3v2.16c-1.94.42-3.5 1.68-3.5 3.61 0 2.31 1.91 3.46 4.7 4.13 2.5.6 3 1.48 3 2.41 0 .69-.49 1.79-2.7 1.79-2.06 0-2.87-.92-2.98-2.1h-2.2c.12 2.19 1.76 3.42 3.68 3.83V21h3v-2.15c1.95-.37 3.5-1.5 3.5-3.55 0-2.84-2.43-3.81-4.7-4.4z"/></svg>
+                    Click To Earn
+                </button>
+                <p style="margin-top: 10px; font-size: 0.8rem; color: #666;">Tap the button to complete today's task and earn money.</p>
+            </div>
+
+            <h3 style="margin-bottom: 10px;">Your Statistics</h3>
+            <div class="task-card">
+                <div class="task-info">
+                    <h3>Total Earned</h3>
+                    <p>From completed tasks</p>
+                </div>
+                <div class="task-reward">৳ <span id="total-earned">0.00</span></div>
+            </div>
+             <div class="task-card">
+                <div class="task-info">
+                    <h3>Today's Tasks</h3>
+                    <p>Target: 40 clicks</p>
+                </div>
+                <div class="task-reward" id="stat-tasks">0/40</div>
+            </div>
+        </div>
+
+        <!-- Withdraw Tab -->
+        <div id="tab-withdraw" class="section">
+            <div style="text-align: center; margin-bottom: 25px;">
+                <p style="color: #666; font-size: 0.9rem;">Available Balance</p>
+                <h1 style="color: var(--primary-color); font-size: 2.5rem;">৳ <span id="withdraw-balance-display">0.00</span></h1>
+            </div>
+
+            <div class="input-group">
+                <label>Payment Method</label>
+                <div class="method-grid">
+                    <div class="method-box bkash selected" onclick="selectMethod('bkash', this)">
+                        <div class="method-logo">bKash</div>
+                    </div>
+                    <div class="method-box nagad" onclick="selectMethod('nagad', this)">
+                        <div class="method-logo">Nagad</div>
+                    </div>
+                    <div class="method-box rocket" onclick="selectMethod('rocket', this)">
+                        <div class="method-logo">Rocket</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="input-group">
+                <label>Account Number</label>
+                <input type="number" id="acc-number" class="input-field" placeholder="017XXXXXXXX">
+            </div>
+
+            <div class="input-group">
+                <label>Amount (BDT)</label>
+                <input type="number" id="acc-amount" class="input-field" placeholder="Min: 50">
+            </div>
+
+            <button class="action-btn" onclick="handleWithdraw()">Withdraw Money</button>
+        </div>
+
+        <!-- Profile/Chat Tab -->
+        <div id="tab-profile" class="section">
+            <div style="text-align: center; padding: 30px 0;">
+                <div style="width: 80px; height: 80px; background: #eee; border-radius: 50%; margin: 0 auto 15px; display: flex; align-items: center; justify-content: center; font-size: 2rem; color: #ccc;">👤</div>
+                <h2>GigaPub User</h2>
+                <p style="color: #666;">ID: <span id="user-id">Loading...</span></p>
+            </div>
+            
+            <div class="task-card">
+                <div class="task-info">
+                    <h3>Support</h3>
+                    <p>Contact admin for issues</p>
+                </div>
+                <button style="padding: 5px 15px; border: 1px solid var(--primary-color); background: none; color: var(--primary-color); border-radius: 5px; cursor: pointer;">Chat</button>
+            </div>
+        </div>
+    </main>
+
+    <!-- Bottom Navigation -->
+    <nav class="bottom-nav">
+        <button class="nav-item active" onclick="switchTab('home', this)">
+            <svg viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
+            Home
+        </button>
+        <button class="nav-item" onclick="switchTab('withdraw', this)">
+            <svg viewBox="0 0 24 24"><path d="M5 9h14v11H5z M16 5V3H8v2H2v2h20V5h-6z"/></svg>
+            Withdraw
+        </button>
+        <button class="nav-item" onclick="switchTab('profile', this)">
+            <svg viewBox="0 0 24 24"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
+            Profile
+        </button>
+    </nav>
+
+    <!-- Toast Container -->
+    <div class="toast-container" id="toast-box"></div>
+</div>
+
+<script>
+    // --- App State ---
+    const appState = {
+        balance: 0.00,
+        totalEarned: 0.00,
+        tasksDone: 0,
+        dailyTarget: 40,
+        rewardPerTask: 2.50,
+        selectedMethod: 'bkash',
+        userId: 'GP-' + Math.floor(100000 + Math.random() * 900000)
+    };
+
+    // --- Initialization ---
+    window.onload = function() {
+        document.getElementById('user-id').textContent = appState.userId;
+        updateUI();
+    };
+
+    // --- Tab Switching ---
+    function switchTab(tabName, btnElement) {
+        // Hide all sections
+        document.querySelectorAll('.section').forEach(el => el.classList.remove('active'));
+        // Show target section
+        document.getElementById('tab-' + tabName).classList.add('active');
+        
+        // Update nav active state
+        document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+        btnElement.classList.add('active');
+
+        // If switching to withdraw, refresh the balance display there
+        if(tabName === 'withdraw') {
+            document.getElementById('withdraw-balance-display').textContent = appState.balance.toFixed(2);
+        }
+    }
+
+    // --- The Main Task Function ---
+    function performTask() {
+        const btn = document.getElementById('task-btn');
+        
+        // Check if daily limit reached
+        if (appState.tasksDone >= appState.dailyTarget) {
+            showToast("Daily task limit reached!", "error");
+            return;
+        }
+
+        // Visual feedback on button
+        btn.style.transform = "scale(0.95)";
+        setTimeout(() => btn.style.transform = "scale(1)", 100);
+
+        // Logic
+        appState.tasksDone++;
+        appState.balance += appState.rewardPerTask;
+        appState.totalEarned += appState.rewardPerTask;
+
+        // Sound Effect (Simple Beep)
+        playSound();
+
+        // Update UI
+        updateUI();
+
+        // Show Floating Animation (+2.50)
+        showFloatingText(btn, `+৳${appState.rewardPerTask.toFixed(2)}`);
+
+        // Check for milestone
+        if (appState.tasksDone === appState.dailyTarget) {
+            setTimeout(() => showToast("Congratulations! All tasks completed for today!", "success"), 500);
+        }
+    }
+
+    // --- Update UI Elements ---
+    function updateUI() {
+        // Header Balance
+        document.getElementById('header-balance').textContent = appState.balance.toFixed(2);
+        
+        // Progress Bar
+        const percentage = (appState.tasksDone / appState.dailyTarget) * 100;
+        document.getElementById('progress-bar').style.width = percentage + '%';
+        document.getElementById('task-counter').textContent = `${appState.tasksDone}/${appState.dailyTarget} Tasks`;
+        
+        // Stats
+        document.getElementById('total-earned').textContent = appState.totalEarned.toFixed(2);
+        document.getElementById('stat-tasks').textContent = `${appState.tasksDone}/${appState.dailyTarget}`;
+        
+        // Withdraw balance update (just in case)
+        const wDisplay = document.getElementById('withdraw-balance-display');
+        if(wDisplay) wDisplay.textContent = appState.balance.toFixed(2);
+    }
+
+    // --- Withdraw Logic ---
+    function selectMethod(method, element) {
+        appState.selectedMethod = method;
+        document.querySelectorAll('.method-box').forEach(el => el.classList.remove('selected'));
+        element.classList.add('selected');
+    }
+
+    function handleWithdraw() {
+        const num = document.getElementById('acc-number').value;
+        const amt = parseFloat(document.getElementById('acc-amount').value);
+
+        if (!num || num.length < 11) {
+            showToast("Please enter a valid number", "error");
+            return;
+        }
+        if (!amt || amt < 50) {
+            showToast("Minimum withdraw is ৳50", "error");
+            return;
+        }
+        if (amt > appState.balance) {
+            showToast("Insufficient Balance!", "error");
+            return;
+        }
+
+        // Success
+        appState.balance -= amt;
+        updateUI();
+        document.getElementById('withdraw-balance-display').textContent = appState.balance.toFixed(2);
+        document.getElementById('acc-number').value = '';
+        document.getElementById('acc-amount').value = '';
+        
+        showToast(`Successfully sent ৳${amt} to ${appState.selectedMethod}!`, "success");
+    }
+
+    // --- Utilities ---
+    function showToast(msg, type) {
+        const container = document.getElementById('toast-box');
+        const toast = document.createElement('div');
+        toast.className = 'toast';
+        
+        let icon = type === 'success' ? '✅' : '⚠️';
+        if(type === 'error') icon = '❌';
+
+        toast.innerHTML = `<span>${icon}</span> <span>${msg}</span>`;
+        container.appendChild(toast);
+
+        setTimeout(() => {
+            toast.style.opacity = '0';
+            toast.style.transform = 'translateY(-20px)';
+            setTimeout(() => toast.remove(), 300);
+        }, 3000);
+    }
+
+    function showFloatingText(element, text) {
+        const rect = element.getBoundingClientRect();
+        const floatEl = document.createElement('div');
+        floatEl.className = 'floating-text';
+        floatEl.textContent = text;
+        
+        // Position it relative to the button
+        floatEl.style.left = (rect.left + rect.width / 2 - 20) + 'px'; // Center roughly
+        floatEl.style.top = (rect.top - 20) + 'px';
+        
+        document.body.appendChild(floatEl);
+        
+        setTimeout(() => floatEl.remove(), 1000);
+    }
+
+    function playSound() {
+        // Simple beep using AudioContext
+   
